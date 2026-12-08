@@ -30,10 +30,10 @@ fn admitting_keeps_a_pending_allowance_and_removing_admission_clears_it() {
     let id = super::allow(&d, &account);
     d.token.set_admitted(&account, &true, &d.registrar);
     assert_eq!(d.token.registration_allowance(&account), Some(id));
-    assert!(d.token.pilot_policy().admitted.contains(&account));
+    assert!(d.token.is_admitted(&account));
     d.token.set_admitted(&account, &false, &d.registrar);
     assert_eq!(d.token.registration_allowance(&account), None);
-    assert!(!d.token.pilot_policy().admitted.contains(&account));
+    assert!(!d.token.is_admitted(&account));
 }
 
 #[test]

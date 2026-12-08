@@ -36,7 +36,7 @@ const GRUMPKIN_G: [u8; 64] = [
     0, 0, 0, 0, 0, 0, 0, 2, 0xcf, 0x13, 0x5e, 0x75, 0x06, 0xa4, 0x5d, 0x63, 0x2d, 0x27, 0x0d, 0x45,
     0xf1, 0x18, 0x12, 0x94, 0x83, 0x3f, 0xc4, 0x8d, 0x82, 0x3f, 0x27, 0x2c,
 ];
-const ALLOWED_TOKEN_FUNCTIONS: [&str; 73] = [
+const ALLOWED_TOKEN_FUNCTIONS: [&str; 75] = [
     "asset_group",
     "authorize_clawback",
     "cancel_clawback",
@@ -71,6 +71,8 @@ const ALLOWED_TOKEN_FUNCTIONS: [&str; 73] = [
     "pilot_policy",
     "retire_legacy_pilot_state",
     "set_admitted",
+    "is_admitted",
+    "migrate_admissions",
     "set_guardians",
     "raise_pool_cap",
     "lower_pool_cap",
@@ -992,3 +994,6 @@ mod rekey_tests;
 
 #[path = "seizure_test.rs"]
 mod seizure_tests;
+
+#[path = "admission_test.rs"]
+mod admission_tests;

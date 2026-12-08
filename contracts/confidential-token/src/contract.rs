@@ -404,6 +404,15 @@ impl ObibaConfidentialToken {
         }
     }
 
+    pub fn is_admitted(e: &Env, account: Address) -> bool {
+        pilot::admitted(e, &account)
+    }
+
+    pub fn migrate_admissions(e: &Env, limit: u32, registrar: Address) -> u32 {
+        require_registrar(e, &registrar);
+        pilot::migrate_admissions(e, limit)
+    }
+
     pub fn set_guardians(e: &Env, guardians: Vec<Address>, operator: Address) {
         require_upgrader(e, &operator);
         let count = guardians.len();

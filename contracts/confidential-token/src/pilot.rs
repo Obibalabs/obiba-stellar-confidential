@@ -1,5 +1,5 @@
 use soroban_sdk::{contractevent, contracttype, panic_with_error, token, Address, Env, Map, Vec};
-use stellar_confidential::{storage as confidential, ConfidentialTokenError};
+use stellar_confidential::{storage as confidential, ConfidentialTokenError, ACCOUNT_EXTEND_AMOUNT, ACCOUNT_TTL_THRESHOLD};
 
 use crate::contract::TokenError;
 
@@ -14,6 +14,7 @@ enum PilotKey {
     Policy,
     BusinessDeposits,
     Settings,
+    Admitted(Address),
 }
 
 #[contracttype]
@@ -163,12 +164,69 @@ pub fn set_member(e: &Env, accounts: &mut Vec<Address>, account: &Address, enabl
     }
 }
 
+fn admission_key(account: &Address) -> PilotKey {
+    PilotKey::Admitted(account.clone())
+}
+
+fn keep_admission(e: &Env, key: &PilotKey) {
+    e.storage()
+        .persistent()
+        .extend_ttl(key, ACCOUNT_TTL_THRESHOLD, ACCOUNT_EXTEND_AMOUNT);
+}
+
+pub fn is_admitted(e: &Env, state: &PilotPolicy, account: &Address) -> bool {
+    let key = admission_key(account);
+    if e.storage().persistent().has(&key) {
+        keep_admission(e, &key);
+        return true;
+    }
+    state.admitted.contains(account)
+}
+
+pub fn admitted(e: &Env, account: &Address) -> bool {
+    e.storage().persistent().has(&admission_key(account)) || policy(e).admitted.contains(account)
+}
+
 pub fn admit(e: &Env, account: &Address, enabled: bool) {
+    let key = admission_key(account);
+    let records = e.storage().persistent();
     let mut state = policy(e);
-    if set_member(e, &mut state.admitted, account, enabled) {
+    let had_record = records.has(&key);
+    let legacy = state.admitted.first_index_of(account);
+    if let Some(index) = legacy {
+        state.admitted.remove(index);
         store(e, &state);
+    }
+    match (enabled, had_record) {
+        (true, false) => {
+            records.set(&key, &true);
+            keep_admission(e, &key);
+        }
+        (true, true) => keep_admission(e, &key),
+        (false, true) => records.remove(&key),
+        (false, false) => {}
+    }
+    if (had_record || legacy.is_some()) != enabled {
         AdmissionChanged { admitted: enabled }.publish(e);
     }
+}
+
+pub fn migrate_admissions(e: &Env, limit: u32) -> u32 {
+    let mut state = policy(e);
+    let mut moved = 0;
+    while moved < limit {
+        let Some(account) = state.admitted.pop_back() else {
+            break;
+        };
+        let key = admission_key(&account);
+        e.storage().persistent().set(&key, &true);
+        keep_admission(e, &key);
+        moved += 1;
+    }
+    if moved > 0 {
+        store(e, &state);
+    }
+    state.admitted.len()
 }
 
 pub fn require_active(e: &Env, accounts: &[&Address]) -> PilotPolicy {
@@ -183,7 +241,7 @@ pub fn require_active(e: &Env, accounts: &[&Address]) -> PilotPolicy {
         if state.frozen.contains(*account) {
             panic_with_error!(e, TokenError::PilotFrozen);
         }
-        if !state.admitted.contains(*account) {
+        if !is_admitted(e, &state, account) {
             panic_with_error!(e, TokenError::PilotNotAdmitted);
         }
     }
