@@ -140,7 +140,7 @@ fn refuse_overlap(e: &Env, account: &Address, role: &Symbol) {
         return;
     };
     if has_role(e, account, &other).is_some() {
-        panic_with_error!(e, TimelockControllerError::RoleOverlap);
+        panic_with_error!(e, TimelockControllerError::RoleOverlap)
     }
 }
 
